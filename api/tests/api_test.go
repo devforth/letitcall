@@ -358,6 +358,17 @@ func TestBasePathMountsAPIAndPortal(t *testing.T) {
 	expectStatus(t, mustDo(t, f.client, request), http.StatusNotFound)
 }
 
+func TestSearchEnginesIndexOnlyPublicPages(t *testing.T) {
+	f := newFixtureAtBasePath(t, false, "/letitcall")
+	for path, robots := range map[string]string{"/": "noindex", "/auth/login": "noindex", "/users": "noindex", "/book/intro": "", "/event/secret": "noindex"} {
+		response := f.request(http.MethodGet, path, nil)
+		expectStatus(t, response, http.StatusOK)
+		if response.Header.Get("X-Robots-Tag") != robots {
+			t.Fatalf("%s: expected X-Robots-Tag %q, got %q", path, robots, response.Header.Get("X-Robots-Tag"))
+		}
+	}
+}
+
 func TestAuthenticationAPIs(t *testing.T) {
 	f := newFixture(t, false)
 	expectStatus(t, f.request(http.MethodGet, "/api/auth/session", nil), http.StatusUnauthorized)

@@ -336,6 +336,9 @@ func (s *Server) servePortal(w http.ResponseWriter, r *http.Request) {
 				[]byte(s.cfg.HTTP.BasePath()+"/favicon.svg"),
 				[]byte(s.cfg.HTTP.BasePath()+"/content/logos/"+branding.LogoPath))
 		}
+		if !strings.HasPrefix(r.URL.Path, "/book/") {
+			w.Header().Set("X-Robots-Tag", "noindex")
+		}
 	}
 	if contentType := mime.TypeByExtension(path.Ext(assetPath)); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
