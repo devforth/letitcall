@@ -328,6 +328,8 @@
 	}
 </script>
 
+<svelte:window onpageshow={(event) => event.persisted && saving && location.reload()} />
+
 <PageTitle title={eventType?.name ?? 'Book'} />
 
 {#snippet stepError(messages: string[])}

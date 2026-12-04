@@ -22,8 +22,7 @@
 		newBookingHref,
 		onedit,
 		oncancel,
-		celebrate = false,
-		reloadNewBooking = false
+		celebrate = false
 	}: {
 		title: string;
 		dateLabel: string;
@@ -40,7 +39,6 @@
 		onedit?: (event: MouseEvent) => void;
 		oncancel?: (event: MouseEvent) => void;
 		celebrate?: boolean;
-		reloadNewBooking?: boolean;
 	} = $props();
 
 </script>
@@ -85,7 +83,7 @@
 			><Icon icon={pencilIcon} width="22" height="22" />Edit event</a>
 		</div>
 		<div class="booking-new-link">
-			<BackLink href={newBookingHref} label="Make another booking" reload={reloadNewBooking} showIcon={false} />
+			<BackLink href={newBookingHref} label="Make another booking" reload showIcon={false} />
 		</div>
 	</div>
 </section>
