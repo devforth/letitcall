@@ -12,7 +12,6 @@
 	import clockIcon from '@iconify-icons/tabler/clock';
 	import lockIcon from '@iconify-icons/material-symbols/lock';
 	import worldIcon from '@iconify-icons/tabler/world';
-	import { goto } from '$app/navigation';
 	import { appPath, callApi } from '$lib/api';
 	import { firstAvailableDate, generateBookingSlots, timezoneDateKey } from '$lib/booking';
 	import type { Booking, PublicEventType } from '$lib/types';
@@ -29,6 +28,7 @@
 	import BookingDetailsCard from '$lib/components/BookingDetailsCard.svelte';
 	import PublicBookingShell from '$lib/components/PublicBookingShell.svelte';
 
+	const onBookedTimeoutMs = 2000;
 	const blockStyle =
 		'background: rgb(var(--color-background)); border: 1px solid var(--color-border); box-shadow: 0 0 3vw var(--color-border);';
 	const boldArrowRightIcon = { ...arrowRightIcon, body: arrowRightIcon.body.replace('stroke-width="2"', 'stroke-width="3"') };
@@ -236,10 +236,12 @@
 			// The API builds the manage URL from its own configured base URL, so navigate by
 			// the secret alone to stay on the origin the visitor is already using.
 			const secret = response.manageURL.split('/').pop()!;
+			await Promise.race([
+				window.letitcall?.onBooked?.({ ...response.booking, durationMinutes: eventType!.durationMinutes }),
+				new Promise((resolve) => setTimeout(resolve, onBookedTimeoutMs))
+			]);
 			// The spinner stays up until the event page takes over.
-			await goto(appPath(`/event/${encodeURIComponent(secret)}`), {
-				state: { bookingCreated: true }
-			});
+			location.assign(appPath(`/event/${encodeURIComponent(secret)}#booked`));
 		} catch {
 			// callApi reports the error globally.
 			saving = false;

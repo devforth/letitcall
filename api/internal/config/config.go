@@ -29,6 +29,8 @@ const (
 	EnvMailgunBaseURL      = "MAILING__SENDING__MAILGUN__BASE_URL"
 	EnvMailgunDomain       = "MAILING__SENDING__MAILGUN__DOMAIN"
 	EnvMailgunFrom         = "MAILING__SENDING__MAILGUN__FROM"
+	EnvCustomJSPath        = "BOOKING__CUSTOM_JS__PATH"
+	EnvCustomJSOrigins     = "BOOKING__CUSTOM_JS__ORIGINS"
 )
 
 type Config struct {
@@ -38,6 +40,7 @@ type Config struct {
 	Login     Login
 	AuditLog  AuditLog
 	Mailing   Mailing
+	Booking   Booking
 }
 
 type HTTP struct {
@@ -88,6 +91,19 @@ type Mailgun struct {
 	BaseURL string
 	Domain  string
 	From    string
+}
+
+type Booking struct {
+	CustomJS CustomJS
+}
+
+type CustomJS struct {
+	Path    string
+	Origins []string
+}
+
+func (c CustomJS) Enabled() bool {
+	return c.Path != ""
 }
 
 func (m Mailgun) Enabled() bool {
@@ -150,6 +166,10 @@ func Load() (Config, error) {
 			BaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv(EnvMailgunBaseURL)), "/"),
 			Domain:  strings.TrimSpace(os.Getenv(EnvMailgunDomain)),
 			From:    strings.TrimSpace(os.Getenv(EnvMailgunFrom)),
+		}},
+		Booking: Booking{CustomJS: CustomJS{
+			Path:    strings.TrimSpace(os.Getenv(EnvCustomJSPath)),
+			Origins: strings.Fields(os.Getenv(EnvCustomJSOrigins)),
 		}},
 	}
 

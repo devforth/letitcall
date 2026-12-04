@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import Icon from '@iconify/svelte';
 	import calendarXIcon from '@iconify-icons/tabler/calendar-x';
@@ -66,8 +65,8 @@
 	});
 
 	onMount(async () => {
-		celebrate = page.state.bookingCreated === true;
-		if (celebrate) replaceState('', {});
+		celebrate = location.hash === '#booked';
+		if (celebrate) showSummary();
 
 		try {
 			const response = await callApi<{ booking: Booking; inviteeLimit: number | null; guestLimit: number | null; authenticated: boolean }>(

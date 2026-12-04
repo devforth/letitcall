@@ -38,6 +38,8 @@ All backend settings use structured uppercase environment variables:
 | `MAILING__SENDING__MAILGUN__BASE_URL` | Sets the regional Mailgun API origin: `https://api.eu.mailgun.net` for EU or `https://api.mailgun.net` for US. | Not set |
 | `MAILING__SENDING__MAILGUN__DOMAIN` | Sets the Mailgun sending domain only, for example `talk.devforth.io` (not an API URL). | Not set |
 | `MAILING__SENDING__MAILGUN__FROM` | Sets the Mailgun From address, such as `Let It Call <bookings@example.com>`. | Not set |
+| `BOOKING__CUSTOM_JS__PATH` | Sets the path of a JavaScript file served at `/custom.js` and loaded only on public booking pages (`/book/...`). See [Custom JS](#custom-js). | Not set |
+| `BOOKING__CUSTOM_JS__ORIGINS` | Sets space-separated origins the custom JS needs. They are added to `script-src`, `connect-src`, and `img-src` on booking pages only. | Not set |
 
 Set `MAILING__SENDING__MAILGUN__DOMAIN` to the sending domain only, without a scheme, path, or `/messages` suffix.
 
@@ -94,6 +96,67 @@ Or extend the image:
 ```dockerfile
 FROM devforth/letitcall
 COPY custom.css /custom.css
+```
+
+## Custom JS
+
+Optional. Set `BOOKING__CUSTOM_JS__PATH` to load a script on public booking pages (`/book/...`) only. It never runs on the event page: its URL holds a secret that lets anyone edit or cancel the booking, so it must not reach analytics.
+
+After a booking is created, the portal calls `window.letitcall.onBooked(booking)` if the script defines it, waits for the returned promise (at most 2 seconds, as ad blockers can keep it pending), and then opens the event page with a full page load.
+
+| `booking` field | Value |
+| --- | --- |
+| `id` | Booking ID |
+| `eventSlug` | Event type slug, as in `/book/{eventSlug}` |
+| `title` | Event type name |
+| `durationMinutes` | Event type duration in minutes |
+| `time`, `endTime` | Start and end in UTC, for example `2026-12-04T10:00:00Z` |
+| `attendeeTimezone` | IANA timezone chosen by the attendee |
+| `attendeeName`, `attendeeEmail` | Attendee name and email (personal data) |
+| `guestEmails` | Guest emails (personal data) |
+| `notes` | Attendee notes (personal data), absent when empty |
+| `recipientEmails` | Event type host emails |
+| `createdAt`, `updatedAt` | Creation and update time in UTC |
+
+Google Analytics and most analytics tools forbid personal data: send fields such as `eventSlug` and `durationMinutes`, never names, emails, or notes.
+
+Google Analytics 4 `custom.js`:
+
+```js
+const measurementId = 'G-XXXXXXXXXX';
+
+window.dataLayer = window.dataLayer || [];
+function gtag() {
+	dataLayer.push(arguments);
+}
+gtag('js', new Date());
+gtag('config', measurementId);
+
+const gtagScript = document.createElement('script');
+gtagScript.async = true;
+gtagScript.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
+document.head.append(gtagScript);
+
+window.letitcall = {
+	onBooked: (booking) =>
+		new Promise((resolve) => {
+			gtag('event', 'generate_lead', {
+				call_type: booking.eventSlug,
+				duration_minutes: booking.durationMinutes,
+				event_callback: resolve
+			});
+		})
+};
+```
+
+Mount it with the Google Analytics origins:
+
+```sh
+docker run ... \
+  -v "$PWD/custom.js:/custom.js:ro" \
+  -e BOOKING__CUSTOM_JS__PATH=/custom.js \
+  -e BOOKING__CUSTOM_JS__ORIGINS='https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com' \
+  devforth/letitcall
 ```
 
 ## For Developers

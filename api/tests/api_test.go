@@ -369,6 +369,29 @@ func TestSearchEnginesIndexOnlyPublicPages(t *testing.T) {
 	}
 }
 
+func TestCustomJSLoadsOnlyOnBookingPages(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "custom.js")
+	if err := os.WriteFile(script, []byte("window.letitcall = {};"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := newConfiguredFixture(t, false, "/letitcall", func(cfg *config.Config) {
+		cfg.Booking.CustomJS = config.CustomJS{Path: script, Origins: []string{"https://tags.example", "https://*.collect.example"}}
+	})
+	tag := `<script src="/letitcall/custom.js" defer></script>`
+	strictPolicy := "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	bookingPolicy := "default-src 'self'; connect-src 'self' https://tags.example https://*.collect.example; img-src 'self' https://tags.example https://*.collect.example data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://tags.example https://*.collect.example 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	for path, policy := range map[string]string{"/": strictPolicy, "/auth/login": strictPolicy, "/event/secret": strictPolicy, "/book/intro": bookingPolicy} {
+		response := f.request(http.MethodGet, path, nil)
+		body := expectStatus(t, response, http.StatusOK)
+		if response.Header.Get("Content-Security-Policy") != policy || strings.Contains(string(body), tag) != (policy == bookingPolicy) {
+			t.Fatalf("%s: unexpected CSP %q or script tag in %s", path, response.Header.Get("Content-Security-Policy"), body)
+		}
+	}
+	if body := expectStatus(t, f.request(http.MethodGet, "/custom.js", nil), http.StatusOK); string(body) != "window.letitcall = {};" {
+		t.Fatalf("custom JS was not served: %s", body)
+	}
+}
+
 func TestAuthenticationAPIs(t *testing.T) {
 	f := newFixture(t, false)
 	expectStatus(t, f.request(http.MethodGet, "/api/auth/session", nil), http.StatusUnauthorized)

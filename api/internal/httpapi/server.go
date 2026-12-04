@@ -183,6 +183,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /content/logos/{filename}", s.serveLogo)
 	mux.HandleFunc("/content/", http.NotFound)
 	mux.HandleFunc("GET /custom.css", s.serveCustomCSS)
+	if s.cfg.Booking.CustomJS.Enabled() {
+		mux.HandleFunc("GET /custom.js", s.serveCustomJS)
+	}
 	mux.HandleFunc("/", s.servePortal)
 	handler := s.middleware(mux)
 	basePath := s.cfg.HTTP.BasePath()
@@ -200,7 +203,7 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy())
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -216,6 +219,11 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+func contentSecurityPolicy(origins ...string) string {
+	sources := strings.Join(append([]string{"'self'"}, origins...), " ")
+	return "default-src 'self'; connect-src " + sources + "; img-src " + sources + " data: blob:; style-src 'self' 'unsafe-inline'; script-src " + sources + " 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 }
 
 func (s *Server) requireAuth(next http.Handler) http.Handler {
@@ -338,6 +346,9 @@ func (s *Server) servePortal(w http.ResponseWriter, r *http.Request) {
 		}
 		if !strings.HasPrefix(r.URL.Path, "/book/") {
 			w.Header().Set("X-Robots-Tag", "noindex")
+		} else if customJS := s.cfg.Booking.CustomJS; customJS.Enabled() {
+			contents = bytes.Replace(contents, []byte("</head>"), []byte(`<script src="`+s.cfg.HTTP.BasePath()+`/custom.js" defer></script></head>`), 1)
+			w.Header().Set("Content-Security-Policy", contentSecurityPolicy(customJS.Origins...))
 		}
 	}
 	if contentType := mime.TypeByExtension(path.Ext(assetPath)); contentType != "" {
@@ -349,6 +360,10 @@ func (s *Server) servePortal(w http.ResponseWriter, r *http.Request) {
 // serveCustomCSS serves the optional operator stylesheet from the working directory (/custom.css in Docker).
 func (s *Server) serveCustomCSS(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, "custom.css")
+}
+
+func (s *Server) serveCustomJS(w http.ResponseWriter, r *http.Request) {
+	http.ServeFile(w, r, s.cfg.Booking.CustomJS.Path)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
